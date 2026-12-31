@@ -46,7 +46,15 @@ h1 small{display:block;font:600 17px/1.4 Outfit,system-ui,sans-serif;color:var(-
 .note{font-size:15px;color:var(--pale);margin:18px 0 0}
 </style>
 <main class="wrap">
-<section id="vote"><h1 id="q" tabindex="-1"></h1><div id="names"></div>
+<style>
+.intro #stage{height:46vh;min-height:230px;transition:none}
+.intro #year{color:var(--hot)}
+#open h2{font-size:clamp(34px,9.6vw,54px);margin:26px 0 12px}
+#open p{margin:0 0 22px}
+#go{width:100%;min-height:60px;font-size:20px;font-weight:700;background:var(--hot)}
+</style>
+<section id="open" hidden><h2>Who’s most likely to…</h2><p id="blurb"></p><button id="go">Start voting</button></section>
+<section id="vote" hidden><h1 id="q" tabindex="-1"></h1><div id="names"></div>
 <div class="row"><button class="quiet" id="back" style="visibility:hidden">Back</button><button class="quiet" id="skip" style="visibility:hidden">Skip</button></div></section>
 
 <style>
@@ -81,6 +89,8 @@ let group,qs=[],own=[],edit=false,v={},i=0,me,pend={};
 const mem={get(k){try{return localStorage.getItem(k)}catch{}},set(k,x){try{localStorage.setItem(k,x)}catch{}}};
 me=mem.get('mlt-me');if(!me){const h=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');me=h.replace(/(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');mem.set('mlt-me',me)}
 try{v=JSON.parse(mem.get('mlt-v-'+code))||{};pend=JSON.parse(mem.get('mlt-p-'+code))||{}}catch{}
+// Test codes start over, as a new voter, every time the link opens
+if(code.startsWith('test-')){v={};pend={};me=crypto.randomUUID()}
 const save=()=>{mem.set('mlt-v-'+code,JSON.stringify(v));mem.set('mlt-p-'+code,JSON.stringify(pend))};
 // Unsent votes stay in pend and are sent one at a time, so a dropped connection loses nothing
 let sending=null;
@@ -138,13 +148,16 @@ $('add').onsubmit=async e=>{e.preventDefault();const t=$('mine').value.trim(),b=
 // Coming back to the tab picks up questions the chat added since
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&group&&!$('res').hidden&&!$('mine').value)results()});
 $('retry').onclick=results;
-const msg=(h,p)=>{$('q').textContent=h;$('names').innerHTML='';$('chat').textContent=$('count').textContent='';$('note').textContent=p;$('back').style.visibility=$('skip').style.visibility='hidden'};
+const msg=(h,p)=>{$('vote').hidden=false;$('q').textContent=h;$('names').innerHTML='';$('chat').textContent=$('count').textContent='';$('note').textContent=p;$('back').style.visibility=$('skip').style.visibility='hidden'};
 async function start(){
  if(!code)return msg('You need your chat’s link','Open the full link from your group chat. It ends with a code.');
  try{await load()}catch{msg('Couldn’t load','Check your connection, then reload the page.');return}
  if(!group)return msg('That code doesn’t work','Go back to your group chat and tap the link again.');
  $('note').textContent='Votes are anonymous. Only people with this chat’s link can see the results.';
  settle();
- flush();show()}
+ flush();if(Object.keys(v).length)return show();
+ document.body.classList.add('intro');$('vote').hidden=true;$('open').hidden=false;$('chat').textContent=group.name;
+ $('blurb').textContent=`Pick someone from ${group.name} for each of these ${qs.filter(Boolean).length} predictions for 2027. When you’re done, you’ll see who your chat picked and can add a question of your own.`}
+$('go').onclick=()=>{document.body.classList.remove('intro');$('open').hidden=true;show(1)};
 start();
 }</script></body></html>
