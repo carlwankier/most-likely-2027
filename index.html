@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Most likely to 2027</title>
+<meta name="claude:search" content="A New Year's Eve voting game for group chats. People tap the friend most likely to do each thing in 2027, a disco ball drops with every vote, and the chat's results show at the end. Raspberry and yellow party look. Also called superlatives, friend group poll or most likely to quiz.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Who’s most likely to… in 2027?">
+<meta property="og:description" content="12 quick votes. See what your chat picked.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Outfit:wght@400;600;700&display=swap">
+<style>
+/* One party palette in both themes: raspberry field, deep wine, acid yellow accent, pale pink buttons */
+:root{color-scheme:dark;--bg:#b0124a;--deep:#7d0932;--ink:#fff3f6;--pale:#ffdfe8;--dark:#3a0217;--hot:#eaff5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Outfit,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+button{font:600 17px/1.2 Outfit,system-ui,sans-serif;min-height:52px;border:0;border-radius:14px;padding:10px 14px;cursor:pointer;color:var(--dark);background:var(--pale)}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+.wrap{max-width:680px;margin:auto;padding:0 18px 32px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#stage{position:relative;height:clamp(190px,33vh,310px);background:var(--deep);overflow:hidden}
+#year{position:absolute;inset:auto 0 -.16em;text-align:center;font:400 clamp(120px,37vw,290px)/1 "Dela Gothic One",Impact,sans-serif;letter-spacing:-.03em;color:var(--bg);transition:color .5s}
+.done #year{color:var(--hot)}
+#drop{position:absolute;left:50%;width:120px;margin-left:-60px;top:calc(var(--p,0)*(100% - 126px));transition:top .7s cubic-bezier(.3,1.4,.5,1)}
+#drop::before{content:"";position:absolute;left:58px;bottom:calc(100% - 4px);width:4px;height:400px;background:var(--pale)}
+#drop svg{display:block;width:120px;height:120px}
+#chat{position:absolute;left:18px;top:14px;font-weight:700}
+#count{position:absolute;right:18px;top:14px;font-weight:700}
+</style>
+<div id="stage"><div id="year" aria-hidden="true">2027</div>
+<div id="drop" aria-hidden="true"><svg id="ball" viewBox="-60 -60 120 120"></svg></div>
+<div id="chat"></div><div id="count"></div></div>
+
+<style>
+h1{font-size:clamp(28px,7.4vw,42px);margin:22px 0 18px;min-height:2.16em}
+h1 small{display:block;font:600 17px/1.4 Outfit,system-ui,sans-serif;color:var(--pale)}
+#names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#names button[aria-pressed=true]{background:var(--hot)}
+#names button:active{transform:scale(.97)}
+.row{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.quiet{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px;padding-inline:4px}
+.note{font-size:15px;color:var(--pale);margin:18px 0 0}
+</style>
+<main class="wrap">
+<section id="vote"><h1 id="q" tabindex="-1"></h1><div id="names"></div>
+<div class="row"><button class="quiet" id="back" style="visibility:hidden">Back</button><button class="quiet" id="skip" style="visibility:hidden">Skip</button></div></section>
+
+<style>
+#res h2{font-size:clamp(28px,7.4vw,42px);margin:22px 0 6px}
+#res article{padding:18px 0;border-top:2px solid var(--deep)}
+#res article p{margin:0 0 10px;font-weight:600}
+#res article p b{display:block;font:400 25px/1.15 "Dela Gothic One",Impact,sans-serif;color:var(--hot)}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 1.6em;gap:10px;align-items:center;font-size:15px;margin-top:5px}
+.bar span:first-child{overflow-wrap:anywhere}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--pale)}.bar.top i{background:var(--hot)}
+#list{margin-top:18px}
+</style>
+<section id="res" hidden><h2 id="rh" tabindex="-1">Your chat has spoken</h2><div id="sub"></div><div id="list"></div>
+<div class="row"><button id="again">Change my votes</button><button id="retry">Refresh results</button></div></section>
+<p class="note" id="note">Loading your chat…</p>
+</main>
+
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Each chat's link is /?gc=<code>; names and votes live in Supabase
+const API='https://mpfhuecplsvxuytoswcq.supabase.co/rest/v1/rpc/',KEY='sb_publishable_j4yj6dlWBygSzX96ncJrhQ_9L3Z0Oi_';
+const rpc=async(f,d)=>{const r=await fetch(API+f,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(d)});if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null};
+const code=(new URLSearchParams(location.search).get('gc')||'').trim().toLowerCase();
+let group,qs=[],v={},i=0,me,pend={};
+const mem={get(k){try{return localStorage.getItem(k)}catch{}},set(k,x){try{localStorage.setItem(k,x)}catch{}}};
+me=mem.get('mlt-me');if(!me){const h=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');me=h.replace(/(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');mem.set('mlt-me',me)}
+try{v=JSON.parse(mem.get('mlt-v-'+code))||{};pend=JSON.parse(mem.get('mlt-p-'+code))||{}}catch{}
+const save=()=>{mem.set('mlt-v-'+code,JSON.stringify(v));mem.set('mlt-p-'+code,JSON.stringify(pend))};
+// Unsent votes stay in pend and are sent one at a time, so a dropped connection loses nothing
+let sending=null;
+const flush=()=>sending??=(async()=>{try{for(let k;(k=Object.keys(pend)[0])!==undefined;){const p=pend[k];await rpc('mlt_vote',{p_code:code,p_voter:me,p_q:+k,p_pick:p});if(pend[k]===p)delete pend[k];save()}return true}catch{return false}})().finally(()=>{sending=null});
+const vote=(k,p)=>{if(p===null)delete v[k];else v[k]=p;pend[k]=p;save();flush()};
+
+// Mirror tiles projected onto a sphere, lit from upper left
+let t='<circle r="58" fill="#3a0217"/>';
+const R=Math.PI/180,pt=(a,b)=>[58*Math.cos(a*R)*Math.sin(b*R),-58*Math.sin(a*R)];
+for(let a=-90;a<90;a+=15)for(let b=-90;b<90;b+=15){
+ const c=[[a+1,b+1],[a+1,b+14],[a+14,b+14],[a+14,b+1]].map(p=>pt(...p).map(n=>n.toFixed(1)).join()).join(' ');
+ const [x,y]=pt(a+7,b+7),l=Math.max(0,1-Math.hypot(x+20,y+24)/82),s=(((a/15*3+b/15*7+(a*b/225)**2)%5)+5)%5;
+ t+=`<polygon points="${c}" fill="${s==0&&l>.35?'#eaff5c':s==1?'#ff5c93':`hsl(340 60% ${38+l*58}%)`}"/>`}
+$('ball').innerHTML=t;
+
+function show(focus){
+ const end=i>=qs.length;
+ document.body.classList.toggle('done',end);
+ $('stage').style.setProperty('--p',i/qs.length);
+ $('chat').textContent=group.name;$('count').textContent=end?'Done':`${i+1} of ${qs.length}`;
+ $('vote').hidden=end;$('res').hidden=!end;
+ if(end)results();else{
+  $('q').innerHTML=`<small>Who’s most likely to</small>${esc(qs[i])}?`;
+  $('names').innerHTML=group.people.map((n,j)=>`<button data-j="${j}" aria-pressed="${v[i]===j}">${esc(n)}</button>`).join('');
+  $('back').style.visibility=i?'visible':'hidden'}
+ if(focus){scrollTo(0,0);(end?$('rh'):$('q')).focus({preventScroll:true})}
+}
+async function results(){
+ $('sub').textContent='Counting votes…';$('list').innerHTML='';$('retry').hidden=true;
+ let d;
+ try{while(Object.keys(pend).length)if(!await flush())throw 0;d=await rpc('mlt_results',{p_code:code})}catch{$('sub').textContent='Couldn’t reach the votes. Check your connection and try again.';$('retry').hidden=false;return}
+ const n=qs.map(()=>group.people.map(()=>0));for(const [q,p,c] of d.votes)if(n[q]&&p in n[q])n[q][p]=c;
+ $('sub').textContent=`${d.voters} ${d.voters===1?'person has':'people have'} voted so far.`;$('retry').hidden=false;
+ $('list').innerHTML=qs.map((q,k)=>{
+  const r=group.people.map((x,j)=>[x,n[k][j]]).sort((a,b)=>b[1]-a[1]),m=r[0][1],w=m?r.filter(x=>x[1]===m).map(x=>x[0]):[];
+  return `<article><p>Most likely to ${esc(q)}<b>${m?esc(w.length>3?w.length+'-way tie':w.join(' & ')):'No votes yet'}</b></p>${r.filter(x=>x[1]).map(x=>`<div class="bar${x[1]===m?' top':''}"><span>${esc(x[0])}</span><i style="width:${x[1]/m*100}%"></i><span>${x[1]}</span></div>`).join('')}</article>`}).join('')}
+let busy=false;
+$('names').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;busy=true;vote(i,+b.dataset.j);
+ for(const x of $('names').children)x.setAttribute('aria-pressed',x===b);
+ setTimeout(()=>{busy=false;i++;show(1)},260)};
+$('back').onclick=()=>{if(!busy&&i){i--;show(1)}};
+$('skip').onclick=()=>{if(busy)return;vote(i,null);i++;show(1)};
+$('again').onclick=()=>{i=0;show(1)};
+$('retry').onclick=results;
+const msg=(h,p)=>{$('q').textContent=h;$('names').innerHTML='';$('chat').textContent=$('count').textContent='';$('note').textContent=p;$('back').style.visibility=$('skip').style.visibility='hidden'};
+async function start(){
+ if(!code)return msg('You need your chat’s link','Open the full link from your group chat. It ends with a code.');
+ try{group=await rpc('mlt_open',{p_code:code})}catch{msg('Couldn’t load','Check your connection, then reload the page.');return}
+ if(!group)return msg('That code doesn’t work','Go back to your group chat and tap the link again.');
+ qs=group.questions;$('skip').style.visibility='visible';$('note').textContent='Votes are anonymous. Only people with this chat’s link can see the results.';
+ while(i<qs.length&&i in v)i++;
+ flush();show()}
+start();
+}</script></body></html>
