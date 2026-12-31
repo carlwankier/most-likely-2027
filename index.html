@@ -45,7 +45,7 @@ button:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
 #chat{position:absolute;left:18px;top:14px;font-weight:700}
 #count{position:absolute;right:18px;top:14px;font-weight:700}
 </style>
-<div id="stage"><div id="lights" aria-hidden="true"></div><div id="year" aria-hidden="true"><span>2</span><span>0</span><span>2</span><span>7</span></div>
+<div id="stage"><div id="lights" aria-hidden="true"></div><div id="year" aria-hidden="true"><span>2</span><span>0</span><span>2</span><span id="last">7</span></div>
 <div id="drop" aria-hidden="true"><canvas id="ball" width="240" height="240"></canvas></div>
 <div id="chat"></div><div id="count"></div></div>
 
@@ -62,6 +62,12 @@ h1 small{display:block;font:600 17px/1.4 Outfit,system-ui,sans-serif;color:var(-
 .quiet{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px;padding-inline:4px}
 .note{font-size:15px;color:var(--pale);margin:18px 0 0}
 </style>
+<style>
+#clock{display:none;background:var(--hot);color:var(--dark);text-align:center;font-weight:600;padding:9px 16px}
+.intro #clock:not([hidden]),.done #clock:not([hidden]){display:block}
+#clock b{font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+<div id="clock" hidden>Tiebreakers open in <b></b></div>
 <main class="wrap">
 <style>
 .intro #stage{height:46vh;min-height:230px;transition:none}
@@ -70,7 +76,7 @@ h1 small{display:block;font:600 17px/1.4 Outfit,system-ui,sans-serif;color:var(-
 #open p{margin:0 0 22px}
 #go{width:100%;min-height:60px;font-size:20px;font-weight:700;background:var(--hot);animation:pulse 1.6s ease-in-out infinite}
 </style>
-<section id="open" hidden><h2>Who’s most likely to…</h2><p id="blurb"></p><button id="go">Start voting</button></section>
+<section id="open" hidden><h2 id="oh">Who’s most likely to…</h2><p id="blurb"></p><button id="go">Start voting</button></section>
 <canvas id="fx" aria-hidden="true"></canvas>
 <section id="vote" hidden><h1 id="q" tabindex="-1"></h1><div id="names"></div>
 <div class="row"><button class="quiet" id="back" style="visibility:hidden">Back</button><button class="quiet" id="skip" style="visibility:hidden">Skip</button></div></section>
@@ -92,7 +98,24 @@ h1 small{display:block;font:600 17px/1.4 Outfit,system-ui,sans-serif;color:var(-
 #add input{font:16px Outfit,system-ui,sans-serif;min-height:52px;border:0;border-radius:14px;padding:0 14px;background:var(--ink);color:var(--dark)}
 #add input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}#send{background:var(--hot)}#oops{margin:10px 0 0;font-size:15px}#oops:empty{display:none}
 </style>
+<section id="guess" hidden><h2 id="gh" tabindex="-1"></h2><div id="gl"></div><div class="row"><button class="quiet" id="pass">Skip to the results</button></div><p class="note">This stays on your phone. Your chat can’t see it.</p></section>
 <section id="res" hidden><h2 id="rh" tabindex="-1">Your chat has spoken</h2><div id="sub"></div>
+<style>
+#guess h2{font-size:clamp(26px,7vw,40px);margin:22px 0 18px}
+#gl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#gl.long{grid-template-columns:minmax(0,1fr)}#gl.long button{text-align:left}
+#gl button{animation:pop .3s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--n)*22ms)}
+#call{margin-top:18px}#call b{display:block;font:400 25px/1.2 "Dela Gothic One",Impact,sans-serif;color:var(--hot)}
+#extra h3{font:700 19px/1.3 Outfit,system-ui,sans-serif;margin:24px 0 10px}
+#who{display:flex;flex-wrap:wrap;gap:8px}#who button{min-height:44px;padding:8px 14px;font-size:16px;border-radius:22px}#who button[aria-pressed=true]{background:var(--hot)}
+#card{margin-top:14px;background:var(--hot);color:var(--dark);border-radius:20px;padding:22px 22px 16px}
+#card h3{font:400 clamp(34px,10vw,52px)/1.05 "Dela Gothic One",Impact,sans-serif;margin:0 0 10px;overflow-wrap:anywhere}
+#card p{margin:0;font-weight:600}#card ul{margin:6px 0 0;padding:0;list-style:none}#card li{font-size:18px;font-weight:700;padding:9px 0;border-top:2px solid #cfe23f}
+#card footer{margin-top:14px;font-size:15px}
+#card.flip{animation:turn .5s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes turn{from{transform:perspective(700px) rotateY(85deg)}}
+#res [hidden]{display:none}
+</style>
+<div id="extra" hidden><div id="call" hidden></div><h3>Awards: tap a name, then screenshot the card</h3><div id="who"></div><div id="card"></div></div>
 <form id="add"><label for="mine">Add your own question. Everyone in the chat has to answer it.</label>
 <div><span>Who’s most likely to…</span><input id="mine" maxlength="80" autocomplete="off" enterkeyhint="send"><button id="send">Add it</button></div><p id="oops" role="status"></p></form><div id="list"></div>
 <div class="row"><button id="again">Change my votes</button><button id="retry">Refresh results</button></div></section>
@@ -105,18 +128,17 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const API='https://mpfhuecplsvxuytoswcq.supabase.co/rest/v1/rpc/',KEY='sb_publishable_j4yj6dlWBygSzX96ncJrhQ_9L3Z0Oi_';
 const rpc=async(f,d)=>{const r=await fetch(API+f,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(d)});if(!r.ok){let m='';try{m=(await r.json()).message}catch{}throw Error(m||r.status)}const t=await r.text();return t?JSON.parse(t):null};
 const code=(new URLSearchParams(location.search).get('gc')||'').trim().toLowerCase();
-let group,qs=[],own=[],ties=[],edit=false,v={},r={},i=0,me,pend={};
+let group,qs=[],own=[],ties=[],edit=false,v={},r={},did={},g={},i=0,me,pend={};
 const mem={get(k){try{return localStorage.getItem(k)}catch{}},set(k,x){try{localStorage.setItem(k,x)}catch{}}};
 me=mem.get('mlt-me');if(!me){const h=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');me=h.replace(/(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');mem.set('mlt-me',me)}
-try{v=JSON.parse(mem.get('mlt-v-'+code))||{};pend=JSON.parse(mem.get('mlt-p-'+code))||{};r=JSON.parse(mem.get('mlt-r-'+code))||{}}catch{}
+try{v=JSON.parse(mem.get('mlt-v-'+code))||{};pend=JSON.parse(mem.get('mlt-p-'+code))||{};r=JSON.parse(mem.get('mlt-r-'+code))||{};did=JSON.parse(mem.get('mlt-d-'+code))||{};g=JSON.parse(mem.get('mlt-g-'+code))||{}}catch{}
 // Test codes start over, as a new voter, every time the link opens
-if(code.startsWith('test-')){v={};r={};pend={};me=crypto.randomUUID()}
-const save=()=>{mem.set('mlt-v-'+code,JSON.stringify(v));mem.set('mlt-p-'+code,JSON.stringify(pend));mem.set('mlt-r-'+code,JSON.stringify(r))};
+if(code.startsWith('test-')){v={};r={};did={};g={};pend={};me=crypto.randomUUID()}
+const save=()=>{mem.set('mlt-v-'+code,JSON.stringify(v));mem.set('mlt-p-'+code,JSON.stringify(pend));mem.set('mlt-r-'+code,JSON.stringify(r));mem.set('mlt-d-'+code,JSON.stringify(did));mem.set('mlt-g-'+code,JSON.stringify(g))};
 // Unsent votes stay in pend and are sent one at a time, so a dropped connection loses nothing
 let sending=null;
-const flush=()=>sending??=(async()=>{try{for(let k;(k=Object.keys(pend)[0])!==undefined;){const p=pend[k];await rpc(k[0]==='r'?'mlt_break':'mlt_vote',{p_code:code,p_voter:me,p_q:+k.replace('r',''),p_pick:p});if(pend[k]===p)delete pend[k];save()}return true}catch{return false}})().finally(()=>{sending=null});
-// A skip is kept as null, so it counts as seen
-const vote=(k,p)=>{v[k]=p;pend[k]=p;save();flush()};
+const flush=()=>sending??=(async()=>{try{for(let k;(k=Object.keys(pend)[0])!==undefined;){const p=pend[k];await rpc({r:'mlt_break',d:'mlt_did_vote'}[k[0]]||'mlt_vote',{p_code:code,p_voter:me,p_q:+k.replace(/\D/,''),p_pick:p});if(pend[k]===p)delete pend[k];save()}return true}catch{return false}})().finally(()=>{sending=null});
+
 
 // Spinning mirror ball: tiles projected onto a sphere, lit from upper left
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,D=Math.PI/180;
@@ -149,46 +171,94 @@ function burst(x,y,n,pow){
 const party=()=>{const w=innerWidth,h=innerHeight;[[.5,.3],[.15,.6],[.85,.6],[.35,.4],[.65,.4]].forEach(([x,y],k)=>setTimeout(()=>burst(w*x,h*y,55,17),k*260))};
 const watch=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){e.target.classList.add('in');watch.unobserve(e.target)}},{threshold:.2});
 
-const load=async()=>{const g=await rpc('mlt_open',{p_code:code});if(g){group=g;qs=g.questions;own=g.custom;ties=g.ties}return g};
-// Steps past the questions are tiebreakers: only the tied names, saved in r by question
-const total=()=>qs.length+ties.length,tie=k=>ties[k-qs.length],tied=q=>ties.find(t=>t.q===q);
-// Blank questions were removed; unless changing votes, answered ones are passed over
-const passed=k=>tie(k)?!qs[tie(k).q]||(!edit&&tie(k).q in r):!qs[k]||tied(k)||(!edit&&k in v);
-const settle=()=>{while(i<total()&&passed(i))i++};
+const load=async()=>{const x=await rpc('mlt_open',{p_code:code});if(x){group=x;qs=x.questions;own=x.custom;ties=x.ties;if(x.look)$('last').textContent='8'}return x};
+const at=j=>j<0?'Nobody':group.people[j],everyone=()=>group.people.map((_,j)=>j),tied=q=>ties.find(t=>t.q===q);
+// Everything left to answer, in order. Kind '' is a prediction, 'r' a tiebreaker (tied names only),
+// 'd' the look back a year later. A blank question was removed, and a skip is stored as null.
+const box={'':v,r,d:did};
+const steps=()=>{const live=qs.map((_,q)=>q).filter(q=>qs[q]);
+ return group.look?live.map(q=>({q,k:'d',picks:[...everyone(),-1]})):[...live.filter(q=>!tied(q)).map(q=>({q,k:'',picks:everyone()})),...ties.filter(t=>qs[t.q]).map(t=>({q:t.q,k:'r',picks:t.picks}))]};
+const settle=()=>{const all=steps();while(i<all.length&&!edit&&all[i].q in box[all[i].k])i++;return i>=all.length};
+const answer=(t,p)=>{box[t.k][t.q]=p;pend[t.k+t.q]=p;save();flush()};
 const next=()=>{i++;settle();show(1)};
 function show(focus){
- const end=i>=total(),t=tie(i),k=t?t.q:i;
+ const all=steps(),t=all[i],end=!t,ask=end&&!group.look&&!('who' in g);
  document.body.classList.toggle('done',end);
- $('stage').style.setProperty('--p',i/total());
- $('chat').textContent=group.name;$('count').textContent=end?'Done':t?`Tiebreaker ${i-qs.length+1} of ${ties.length}`:`${i+1} of ${qs.length}`;
- $('vote').hidden=end;$('res').hidden=!end;
- if(end){if(focus)party();results()}else{$('q').classList.remove('in');void $('q').offsetWidth;$('q').classList.add('in');
-  $('q').innerHTML=`<small>${t?'It’s a tie! ':own.includes(i)?'Added by your chat. ':''}Who’s most likely to</small>${esc(qs[k])}?`;
-  $('names').innerHTML=(t?t.picks:group.people.map((_,j)=>j)).map((j,n)=>`<button style="--n:${n}" data-j="${j}" aria-pressed="${(t?r[k]:v[k])===j}">${esc(group.people[j])}</button>`).join('');
-  $('back').style.visibility=i?'visible':'hidden';$('skip').style.visibility=t||own.includes(i)?'hidden':'visible'}
- if(focus){scrollTo(0,0);(end?$('rh'):$('q')).focus({preventScroll:true})}
+ $('stage').style.setProperty('--p',i/all.length);
+ const same=t&&all.filter(x=>x.k===t.k);
+ $('chat').textContent=group.name;$('count').textContent=end?'Done':`${t.k==='r'?'Tiebreaker ':''}${same.indexOf(t)+1} of ${same.length}`;
+ $('vote').hidden=end;$('res').hidden=!end||ask;$('guess').hidden=!ask;
+ if(ask){if(focus)party();whoAreYou()}
+ else if(end){if(focus)party();results()}
+ else{$('q').classList.remove('in');void $('q').offsetWidth;$('q').classList.add('in');
+  const mine=own.includes(t.q);
+  $('q').innerHTML=t.k==='d'?`<small>It’s been a year. Who actually managed to</small>${esc(qs[t.q])}?`:`<small>${t.k==='r'?'It’s a tie! ':mine?'Added by your chat. ':''}Who’s most likely to</small>${esc(qs[t.q])}?`;
+  $('names').innerHTML=t.picks.map((j,n)=>`<button style="--n:${n}" data-j="${j}" aria-pressed="${box[t.k][t.q]===j}">${esc(at(j))}</button>`).join('');
+  $('back').style.visibility=i?'visible':'hidden';$('skip').style.visibility=t.k||mine?'hidden':'visible'}
+ if(focus){scrollTo(0,0);(ask?$('gh'):end?$('rh'):$('q')).focus({preventScroll:true})}
 }
+
+// Before the first results: who you are and which one you think you'll win. Never sent anywhere.
+function whoAreYou(){
+ $('gh').textContent='Before you see the results, which one are you?';
+ $('gl').className='';$('gl').innerHTML=group.people.map((n,j)=>`<button style="--n:${j}" data-j="${j}">${esc(n)}</button>`).join('');
+ $('gl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const who=+b.dataset.j;
+  $('gh').textContent=`Okay ${group.people[who]}, which one will you win?`;$('gl').className='long';
+  $('gl').innerHTML=qs.map((q,k)=>q?`<button style="--n:${k}" data-k="${k}">${esc(q)}</button>`:'').join('');scrollTo(0,0);$('gh').focus({preventScroll:true});
+  $('gl').onclick=e=>{const b=e.target.closest('button');if(b)guessed({who,q:+b.dataset.k})}}}
+const guessed=x=>{g=x;save();show(1)};
+$('pass').onclick=()=>guessed({who:-1});
+
+let pickWho=null,wins=[];
+function awards(){
+ $('who').innerHTML=group.people.map((n,j)=>`<button data-j="${j}" aria-pressed="${j===pickWho}">${esc(n)}</button>`).join('');
+ const mine=wins.filter(w=>w.who.includes(pickWho));
+ $('card').innerHTML=`<h3>${esc(group.people[pickWho])}</h3><p>${mine.length?'Most likely to…':'No awards yet. There’s still time.'}</p><ul>${mine.map(w=>`<li>${esc(w.t)}${w.who.length>1?' <small>(tied)</small>':''}</li>`).join('')}</ul><footer>${esc(group.name)} predictions for 2027</footer>`}
+$('who').onclick=e=>{const b=e.target.closest('button');if(!b)return;pickWho=+b.dataset.j;awards();
+ const c=$('card');c.classList.remove('flip');void c.offsetWidth;c.classList.add('flip')};
+
+const bars=(c,m)=>c.filter(x=>x[1]).map(x=>`<div class="bar${x[1]===m?' top':''}"><span>${esc(x[0])}</span><i style="width:${x[1]/m*100}%"></i><span>${x[1]}</span></div>`).join('');
+const lead=(row,m=Math.max(...row))=>m?row.map((x,j)=>x===m?j:-1).filter(j=>j>=0):[];
+const list=w=>w.length>3?w.length+'-way tie':w.map(at).join(' & ');
 async function results(){
- $('sub').textContent='Counting votes…';$('list').innerHTML='';$('retry').hidden=true;
+ $('sub').textContent='Counting votes…';$('extra').hidden=true;$('list').innerHTML='';$('retry').hidden=true;
  let d;
- try{while(Object.keys(pend).length)if(!await flush())throw 0;await load();edit=false;i=0;settle();if(i<total())return show(1);d=await rpc('mlt_results',{p_code:code})}catch{$('sub').textContent='Couldn’t reach the votes. Check your connection and try again.';$('retry').hidden=false;return}
- const n=qs.map(()=>group.people.map(()=>0));for(const [q,p,c] of d.votes)if(!tied(q)&&n[q]&&p in n[q])n[q][p]=c;
+ try{while(Object.keys(pend).length)if(!await flush())throw 0;await load();edit=false;i=0;if(!settle())return show(1);d=await rpc('mlt_results',{p_code:code})}catch{$('sub').textContent='Couldn’t reach the votes. Check your connection and try again.';$('retry').hidden=false;return}
+ const N=group.people.length,n=qs.map(()=>Array(N).fill(0)),real=qs.map(()=>Array(N+1).fill(0));
+ for(const [q,p,c] of d.votes)if(!tied(q)&&n[q])n[q][p]=c;
  for(const [q,p,c] of d.runoff)if(tied(q)&&n[q])n[q][p]=c;
- const at=group.tie_at&&!group.tie_done&&new Date(group.tie_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
- $('sub').textContent=`${d.voters} ${d.voters===1?'person has':'people have'} voted so far.`;$('retry').hidden=false;
- $('list').innerHTML=qs.map((q,k)=>{if(!q)return '';
-  const c=group.people.map((x,j)=>[x,n[k][j]]).sort((a,b)=>b[1]-a[1]),m=c[0][1],w=m?c.filter(x=>x[1]===m).map(x=>x[0]):[],y=tied(k);
-  const say=y&&!m?'Tied: '+y.picks.map(j=>group.people[j]).join(' & '):!m?'No votes yet':w.length>3?w.length+'-way tie':w.join(' & ');
-  const sm=y?(!m?'Waiting on tiebreaker votes.':w.length>1?'Still tied after the tiebreaker.':'Winning the tiebreaker.'):w.length>1&&at?`Tied. If it stays that way, there’s a revote at ${at}.`:'';
-  return `<article><p>Most likely to ${esc(q)}<b>${esc(say)}</b>${sm}</p>${c.filter(x=>x[1]).map(x=>`<div class="bar${x[1]===m?' top':''}"><span>${esc(x[0])}</span><i style="width:${x[1]/m*100}%"></i><span>${x[1]}</span></div>`).join('')}</article>`}).join('');for(const x of $('list').children)watch.observe(x)}
+ for(const [q,p,c] of d.did)if(real[q])real[q][p<0?N:p]=c;
+ wins=qs.map((t,q)=>({t,q,who:t?lead(n[q]):[]})).filter(w=>w.who.length&&w.who.length<4);
+ $('retry').hidden=false;$('extra').hidden=false;$('add').hidden=group.look;
+ if(pickWho===null)pickWho=g.who>=0?g.who:everyone().reduce((a,j)=>wins.filter(w=>w.who.includes(j)).length>wins.filter(w=>w.who.includes(a)).length?j:a,0);
+ awards();
+ const mine=g.who>=0&&qs[g.q]?lead(n[g.q]):null,got=mine&&mine.includes(g.who);
+ $('call').hidden=!mine;if(mine)$('call').innerHTML=`<b>${got?(mine.length>1?'So close to calling it':'You called it!'):'Not this time'}</b>You guessed you’d win “${esc(qs[g.q])}”. ${got&&mine.length<2?'You’re winning it.':mine.length?`Right now it’s ${esc(list(mine))}.`:'It has no votes yet.'}`;
+ if(group.look){
+  let hits=0,all=0;
+  $('list').innerHTML=qs.map((q,k)=>{if(!q)return '';all++;
+   const w=lead(n[k]),r=lead(real[k]).map(j=>j===N?-1:j),hit=r.some(j=>j>=0&&w.includes(j));if(hit)hits++;
+   const c=[...everyone(),-1].map(j=>[at(j),real[k][j<0?N:j]]).sort((a,b)=>b[1]-a[1]);
+   return `<article><p>${esc(q)}<b>${r.length?esc(list(r)):'No votes yet'}</b>${w.length?`You all predicted ${esc(list(w))}.${hit?' Called it!':''}`:'Nobody got a vote for this one.'}</p>${bars(c,c[0][1])}</article>`}).join('');
+  $('rh').textContent='What really happened';$('sub').textContent=`Your chat got ${hits} of ${all} right.`;
+ }else{
+  const t=group.tie_at&&!group.tie_done&&new Date(group.tie_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  $('sub').textContent=`${d.voters} ${d.voters===1?'person has':'people have'} voted so far.`;
+  $('list').innerHTML=qs.map((q,k)=>{if(!q)return '';
+   const c=n[k].map((x,j)=>[at(j),x]).sort((a,b)=>b[1]-a[1]),w=lead(n[k]),y=tied(k);
+   const say=w.length?list(w):y?'Tied: '+y.picks.map(at).join(' & '):'No votes yet';
+   const sm=y?(!w.length?'Waiting on tiebreaker votes.':w.length>1?'Still tied after the tiebreaker.':'Winning the tiebreaker.'):w.length>1&&t?`Tied. If it stays that way, there’s a revote at ${t}.`:'';
+   return `<article><p>Most likely to ${esc(q)}<b>${esc(say)}</b>${sm}</p>${bars(c,c[0][1])}</article>`}).join('')}
+ for(const x of $('list').children)watch.observe(x)}
+
 let busy=false;
-$('names').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;busy=true;{const t=tie(i),p=+b.dataset.j;if(t){r[t.q]=p;pend['r'+t.q]=p;save();flush()}else vote(i,p)}
+$('names').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;busy=true;answer(steps()[i],+b.dataset.j);
  for(const x of $('names').children)x.setAttribute('aria-pressed',x===b);
  b.classList.add('hit');{const q=b.getBoundingClientRect();burst(q.left+q.width/2,q.top+q.height/2,16,9)}
  setTimeout(()=>{busy=false;next()},260)};
-$('back').onclick=()=>{if(busy||!i)return;let k=i-1;while(k>=0&&(tie(k)?!qs[tie(k).q]:!qs[k]||tied(k)))k--;if(k>=0){i=k;show(1)}};
-$('skip').onclick=()=>{if(busy)return;vote(i,null);next()};
-$('again').onclick=()=>{edit=true;i=0;settle();show(1)};
+$('back').onclick=()=>{if(!busy&&i){i--;show(1)}};
+$('skip').onclick=()=>{if(busy)return;answer(steps()[i],null);next()};
+$('again').onclick=()=>{edit=true;i=0;show(1)};
 const why={'bad length':'Use between 3 and 80 characters.','already asked':'That one’s already in here.','your limit':'You’ve added 3, which is the most one person can add.','chat limit':'This chat has hit its limit for added questions.','vote first':'Answer at least one question first.'};
 $('add').onsubmit=async e=>{e.preventDefault();const t=$('mine').value.trim(),b=$('send');if(!t||b.disabled)return;
  b.disabled=true;$('oops').textContent='';
@@ -204,11 +274,16 @@ async function start(){
  try{await load()}catch{msg('Couldn’t load','Check your connection, then reload the page.');return}
  if(!group)return msg('That code doesn’t work','Go back to your group chat and tap the link again.');
  $('note').textContent='Votes are anonymous. Only people with this chat’s link can see the results.';
- settle();
- flush();if(group.tie_at&&!group.tie_done){const w=new Date(group.tie_at)-Date.now()+2500;if(w<8e7)setTimeout(()=>{if(!$('res').hidden&&!$('mine').value)results()},Math.max(w,0))}
- if(Object.keys(v).length)return show();
+ settle();flush();
+ if(group.tie_at&&!group.tie_done&&!group.look){const end=new Date(group.tie_at),two=x=>String(x).padStart(2,'0');
+  const tick=()=>{const w=Math.ceil((end-Date.now())/1000);$('clock').hidden=w<=0;
+   if(w<=-3){clearInterval(timer);if(!$('res').hidden&&!$('mine').value)results();return}
+   $('clock').lastElementChild.textContent=`${Math.floor(w/3600)}h ${two(Math.floor(w/60)%60)}m ${two(w%60)}s`};
+  const timer=setInterval(tick,1000);tick()}
+ if(Object.keys(group.look?did:v).length)return show();
  document.body.classList.add('intro');$('vote').hidden=true;$('open').hidden=false;$('chat').textContent=group.name;
- $('blurb').textContent=`Pick someone from ${group.name} for each of these ${qs.filter(Boolean).length} predictions for 2027. When you’re done, you’ll see who your chat picked and can add a question of your own.`}
+ if(group.look)$('oh').textContent='Were you right?';
+ $('blurb').textContent=group.look?`A year ago, ${group.name} made these predictions for 2027. Vote on who actually did each one, then see how many your chat got right.`:`Pick someone from ${group.name} for each of these ${qs.filter(Boolean).length} predictions for 2027. When you’re done, you’ll see who your chat picked and can add a question of your own.`}
 $('go').onclick=()=>{party();document.body.classList.remove('intro');$('open').hidden=true;show(1)};
 start();
 }</script></body></html>
